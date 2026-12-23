@@ -4,9 +4,9 @@ export function About() {
       <details>
         <summary>How the opponent works</summary>
         <p>
-          Hard is a small neural net. It began with random weights, was told only the rules, and played about 480,000 games
-          against itself to learn what a good position looks like. In a test of 10,000 games it won 72% against Easy,
-          which follows hand-written rules, even without looking ahead. It runs in your browser and sees only the board and its own dice.
+          Hard is a small neural net. It began with random weights, was told only the rules, and played 1.2 million games
+          against itself to learn what a good position looks like. In a test of 10,000 games it won 78% against Easy,
+          which follows hand-written rules. It runs in your browser and sees only the board and its own dice.
         </p>
         <p>
           <a href="https://github.com/Dongtaes/tavla-backgammon">Code and training on GitHub</a>

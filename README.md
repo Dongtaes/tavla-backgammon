@@ -6,7 +6,7 @@ Turkish backgammon in the browser, against a neural net that learned the game by
 
 ## The opponent
 
-The net started from random weights and was given only the rules. It played about 480,000 games against itself on a laptop CPU, and after each game moved its guesses toward what happened next (temporal-difference learning, as in Tesauro's TD-Gammon). It has seen no human games and no strategy hints.
+The net started from random weights and was given only the rules. It played 1.2 million games against itself in 16 minutes on a laptop CPU, and after each game moved its guesses toward what happened next (temporal-difference learning, as in Tesauro's TD-Gammon). It has seen no human games and no strategy hints.
 
 - **Input:** 196 numbers that describe the board for the player to move.
 - **Net:** one hidden layer with 128 units, about 25,000 weights, 100 KB.
@@ -18,13 +18,13 @@ Everything is plain TypeScript, including backpropagation (`src/ai/net.ts`). The
 
 ### How strong is it?
 
-Sides alternate, margins are 95%:
+Measured over 10,000 games each, sides alternating, with 95% margins:
 
-| Player | Against | Games | Wins | Points per game |
-| --- | --- | --- | --- | --- |
-| Net, without looking ahead | Easy | 10,000 | 72.4% ± 0.9 | +0.57 ± 0.02 |
-| Net, looking ahead (Hard) | Net, without looking ahead | 1,600 | 54.8% ± 2.4 | +0.16 ± 0.07 |
-| Easy | Random moves | 10,000 | 99.6% ± 0.1 | +1.92 ± 0.01 |
+| Player | Against | Wins | Points per game |
+| --- | --- | --- | --- |
+| **Hard** (net, looking ahead) | Easy | 78.4% ± 0.8 | +0.75 ± 0.02 |
+| Net, without looking ahead | Easy | 74.5% ± 0.9 | +0.64 ± 0.02 |
+| Easy | Random moves | 99.6% ± 0.1 | +1.92 ± 0.01 |
 
 The Easy opponent is a hand-written strategy that values safe checkers, blocks and the race. It is a beginner-level yardstick, not a strong program. The net has not been tested against GNU Backgammon.
 
