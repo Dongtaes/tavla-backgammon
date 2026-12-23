@@ -1,28 +1,12 @@
 import { useState, type CSSProperties } from 'react'
 import { BAR, OFF, OPP_BAR, OPP_OFF } from '../engine/board.ts'
-import { allowedSteps, reduce, viewFrom, type Side, type State } from '../game/state.ts'
+import { allowedSteps, viewFrom, type Side, type State } from '../game/state.ts'
+import { targetsOf, type Move } from '../game/targets.ts'
 import { Die } from './Die.tsx'
 
 const TOP = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
 const BOTTOM = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
 const OFF_TARGET = 0
-
-type Move = { from: number; to: number }
-
-/** Where one checker can go, also with several dice, and the single steps that take it there. */
-function targetsOf(state: State, from: number): Map<number, Move[]> {
-  const found = new Map<number, Move[]>()
-  const walk = (s: State, at: number, path: Move[]) => {
-    const steps = allowedSteps(s).filter((step) => step.from === at)
-    for (const { to } of steps) {
-      const next = [...path, { from: at, to }]
-      if (!found.has(to)) found.set(to, next)
-      if (to !== OFF_TARGET) walk(reduce(s, { type: 'step', from: at, to }), to, next)
-    }
-  }
-  walk(state, from, [])
-  return found
-}
 
 function Checkers({ count, side, fresh }: { count: number; side: Side; fresh: boolean }) {
   // More than five checkers slide over each other so that the stack keeps its height.

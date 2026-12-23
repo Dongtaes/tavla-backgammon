@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { diceName, rollDie } from '../src/game/dice.ts'
 import { allowedSteps, canEndTurn, canUndo, newMatch, reduce, viewFrom, type State } from '../src/game/state.ts'
 import { parse } from '../src/game/storage.ts'
+import { targetsOf } from '../src/game/targets.ts'
 import { startBoard, flip } from '../src/engine/board.ts'
 import { position, seeded } from './helpers.ts'
 
@@ -191,4 +192,17 @@ test('whole matches played through the state end properly', () => {
     }
     assert.ok(Math.max(...s.score) >= 5 && Math.min(...s.score) < 5)
   }
+})
+
+test('targets of a checker: direct steps first, then several dice at once', () => {
+  const roll = (board: Int8Array, dice: [number, number]) =>
+    reduce(playing({ board: boardOf(board) }), { type: 'roll', dice })
+  const open = targetsOf(roll(startBoard(), [6, 5]), 24)
+  assert.deepEqual([...open.keys()].sort((a, b) => a - b), [13, 18])
+  assert.equal(open.get(13)!.length, 2)
+  assert.deepEqual([...targetsOf(roll(startBoard(), [1, 1]), 8).keys()].sort((a, b) => a - b), [4, 5, 6, 7])
+  // Bearing off with the 6 must not also spend the 5.
+  const home = position({ 6: 1, 1: 2 })
+  assert.deepEqual(targetsOf(roll(home, [5, 6]), 6).get(0), [{ from: 6, to: 0 }])
+  assert.deepEqual(targetsOf(roll(home, [6, 5]), 6).get(0), [{ from: 6, to: 0 }])
 })
