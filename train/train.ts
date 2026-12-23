@@ -1,5 +1,8 @@
 // Trains the net by letting it play itself, starting from random weights.
-// Usage: node train/train.ts [minutes] [hidden] [output folder]
+// Usage: node train/train.ts [games] [hidden] [output folder]
+//
+// Progress is counted in games, not in time, so a laptop that goes to sleep
+// only pauses the training.
 //
 // Eight threads play and learn at the same time on one shared set of weights.
 // They sometimes overwrite each other's changes, which is harmless because
@@ -18,7 +21,7 @@ const LAST_RATE = 0.0005
 const LAMBDA = 0.7
 const CHECKPOINTS = 10
 
-type Shared = { weights: SharedArrayBuffer; games: SharedArrayBuffer; start: number; end: number }
+type Shared = { weights: SharedArrayBuffer; games: SharedArrayBuffer; total: number }
 
 function rateAt(progress: number): number {
   return FIRST_RATE * (LAST_RATE / FIRST_RATE) ** Math.min(1, progress)
@@ -45,7 +48,7 @@ function selfPlay(net: Net, rate: number): void {
 }
 
 if (isMainThread) {
-  const [minutes = '1', hidden = '80', folder = 'train/out'] = process.argv.slice(2)
+  const [total = '100000', hidden = '128', folder = 'train/out'] = process.argv.slice(2)
   mkdirSync(folder, { recursive: true })
   const first = randomWeights(Number(hidden))
   const buffer = new SharedArrayBuffer(first.byteLength)
@@ -53,8 +56,7 @@ if (isMainThread) {
   weights.set(first)
   const games = new Int32Array(new SharedArrayBuffer(4))
   const start = Date.now()
-  const end = start + Number(minutes) * 60_000
-  const shared: Shared = { weights: buffer, games: games.buffer as SharedArrayBuffer, start, end }
+  const shared: Shared = { weights: buffer, games: games.buffer as SharedArrayBuffer, total: Number(total) }
   const workers = Array.from(
     { length: THREADS },
     () =>
@@ -66,19 +68,21 @@ if (isMainThread) {
   const save = () => {
     const name = `${folder}/net-${String(++saved).padStart(2, '0')}.bin`
     writeFileSync(name, new Uint8Array(weights.slice().buffer))
-    const seconds = (Date.now() - start) / 1000
-    console.log(`${name}: ${games[0]} games, ${Math.round(games[0] / seconds)} per second`)
+    console.log(`${name}: ${games[0]} games after ${Math.round((Date.now() - start) / 1000)} seconds`)
   }
-  const timer = setInterval(save, (end - start) / CHECKPOINTS)
+  const timer = setInterval(() => {
+    if (saved < CHECKPOINTS - 1 && games[0] >= ((saved + 1) * shared.total) / CHECKPOINTS) save()
+  }, 500)
   await Promise.all(workers)
   clearInterval(timer)
   save()
 } else {
-  const { weights, games, start, end } = workerData as Shared
+  const { weights, games, total } = workerData as Shared
   const net = new Net(new Float32Array(weights))
   const counter = new Int32Array(games)
-  for (let now = Date.now(); now < end; now = Date.now()) {
-    selfPlay(net, rateAt((now - start) / (end - start)))
-    Atomics.add(counter, 0, 1)
+  // Taking a number before each game keeps the total exact.
+  for (let n = Atomics.add(counter, 0, 1); n < total; n = Atomics.add(counter, 0, 1)) {
+    selfPlay(net, rateAt(n / total))
   }
+  Atomics.sub(counter, 0, 1)
 }
