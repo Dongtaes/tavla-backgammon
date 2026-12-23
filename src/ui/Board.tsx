@@ -27,10 +27,11 @@ type Props = {
   names: [string, string]
   /** False while the computer plays. */
   active: boolean
+  rolling: boolean
   onMoves: (moves: Move[]) => void
 }
 
-export function Board({ state, names, active, onMoves }: Props) {
+export function Board({ state, names, active, rolling, onMoves }: Props) {
   const [picked, setPicked] = useState<number | null>(null)
   const board = viewFrom(state)
   const sources = new Set(active ? allowedSteps(state).map((s) => s.from) : [])
@@ -49,10 +50,12 @@ export function Board({ state, names, active, onMoves }: Props) {
     } else setPicked(sources.has(own) && own !== selected ? own : null)
   }
 
-  const spot = (own: number, label: string, className: string, side: Side, count: number, extra = '') => {
+  const spot = (own: number, label: string, className: string, side: Side, count: number) => {
     const isSource = sources.has(own)
-    const isTarget = targets.has(own)
-    const hint = selected === own ? ', selected' : isTarget ? ', move here' : isSource ? ', can move' : ''
+    const path = targets.get(own)
+    const isTarget = path !== undefined
+    const combined = isTarget && path.length > 1
+    const hint = selected === own ? ', selected' : combined ? `, move here with ${path.length} dice` : isTarget ? ', move here' : isSource ? ', can move' : ''
     const classes = [
       className,
       isSource && 'source',
@@ -69,8 +72,10 @@ export function Board({ state, names, active, onMoves }: Props) {
         onClick={() => tap(own)}
         data-spot={own}
       >
-        {extra ? <span className="number">{extra}</span> : null}
         <Checkers count={count} side={side} fresh={own < BAR && own > 0 && state.lastTo.includes(own)} />
+        {isTarget ? (
+          <span className={`marker${combined ? ' combined' : ''}`}>{own === OFF_TARGET ? '' : selected! - own}</span>
+        ) : null}
       </button>
     )
   }
@@ -102,7 +107,8 @@ export function Board({ state, names, active, onMoves }: Props) {
   )
 
   const { dice, left, openingDice, phase } = state
-  const rolled = dice && phase === 'move' ? (dice[0] === dice[1] ? Array(4).fill(dice[0]) : dice) : []
+  // Doubles are thrown with two dice, the extra pair appears once they have landed.
+  const rolled = dice && phase === 'move' ? (dice[0] === dice[1] && !rolling ? Array(4).fill(dice[0]) : dice) : []
   const unused = [...left]
   const isUsed = (die: number) => {
     const i = unused.indexOf(die)
@@ -112,9 +118,11 @@ export function Board({ state, names, active, onMoves }: Props) {
 
   /** The player at the bottom rolls on the right, the other side on the left. */
   const diceOf = (side: Side) => {
-    if (openingDice) return <Die face={openingDice[side]} side={side} />
+    if (openingDice) return <Die face={openingDice[side]} side={side} rolling={rolling} second={side === 1} />
     if (side !== state.turn) return null
-    return rolled.map((face, i) => <Die key={i} face={face} side={side} used={isUsed(face)} />)
+    return rolled.map((face, i) => (
+      <Die key={i} face={face} side={side} used={!rolling && isUsed(face)} rolling={rolling} second={i === 1} />
+    ))
   }
 
   return (

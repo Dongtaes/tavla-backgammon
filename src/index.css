@@ -34,6 +34,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 1.0625rem/1.5 system-ui, sans-serif;
+  overflow-x: clip; /* dice fly in from outside the board */
 }
 
 h1, p, fieldset { margin: 0; padding: 0; border: 0; }

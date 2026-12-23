@@ -6,15 +6,17 @@ import { Board } from './ui/Board.tsx'
 import { NewMatch } from './ui/NewMatch.tsx'
 import { About } from './ui/About.tsx'
 import { useComputer, useNet } from './ui/useComputer.ts'
+import { useRolling } from './ui/useRolling.ts'
 import './App.css'
 
 const OPPONENT: Record<Mode, string> = { easy: 'Computer', hard: 'Computer', two: 'Black' }
 
-function status(s: State, [me, other]: [string, string]) {
+function status(s: State, [me, other]: [string, string], rolling: boolean) {
   const alone = s.mode !== 'two'
   const mine = s.turn === 0
   const who = mine ? me : other
   const have = (verb: string, third: string) => (mine && alone ? `You ${verb}` : `${who} ${third}`)
+  if (rolling) return s.openingDice ? 'Rolling to see who starts…' : `${have('roll', 'rolls')}…`
   switch (s.phase) {
     case 'opening':
       return s.openingDice
@@ -48,14 +50,15 @@ export default function App() {
     if (!choosing) save(state)
   }, [state, choosing])
   const announce = useCallback((text: string) => setSaid(text), [])
-  useComputer(state, net, choosing, dispatch, announce)
+  const rolling = useRolling(state)
+  useComputer(state, net, choosing || rolling, dispatch, announce)
 
   const names: [string, string] = [state.mode === 'two' ? 'White' : 'You', OPPONENT[state.mode]]
-  const active = !choosing && (state.mode === 'two' || state.turn === 0)
+  const active = !choosing && !rolling && (state.mode === 'two' || state.turn === 0)
   const noNet = state.mode === 'hard' && net === 'failed'
 
   let main: { label: string; run: () => void; ready: boolean }
-  if (state.phase === 'opening') main = { label: 'Roll', run: () => dispatch({ type: 'opening', dice: rollTwo() }), ready: true }
+  if (state.phase === 'opening') main = { label: 'Roll', run: () => dispatch({ type: 'opening', dice: rollTwo() }), ready: !rolling }
   else if (state.phase === 'roll') main = { label: 'Roll', run: () => dispatch({ type: 'roll', dice: rollTwo() }), ready: active }
   else if (state.phase === 'move') main = { label: state.stuck && active ? 'Pass' : 'End turn', run: () => dispatch({ type: 'endTurn' }), ready: active && canEndTurn(state) }
   else if (state.phase === 'gameOver') main = { label: 'Next game', run: () => dispatch({ type: 'nextGame' }), ready: true }
@@ -95,11 +98,12 @@ export default function App() {
             state={state}
             names={names}
             active={active}
+            rolling={rolling}
             onMoves={(moves) => moves.forEach((m) => dispatch({ type: 'step', ...m }))}
           />
 
           <p className="status" role="status">
-            {status(state, names)}
+            {status(state, names, rolling)}
           </p>
           {noNet ? (
             <p className="problem" role="alert">
